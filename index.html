@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Log Pose — One Piece Tracker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Spectral:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<!-- Supabase Library -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --deep-sea:#0a1f33;
+    --midnight:#123255;
+    --parchment:#eee2c2;
+    --parchment-dim:#d9caa0;
+    --gold:#d1a13f;
+    --coral:#c1502e;
+    --seafoam:#6fa9a2;
+    --ink:#1c2b1f;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse at 20% 0%, #143a5c 0%, transparent 55%),
+      radial-gradient(ellipse at 80% 100%, #0d2a44 0%, transparent 55%),
+      var(--deep-sea);
+    color:var(--parchment);
+    font-family:'Spectral', serif;
+    min-height:100vh;
+    padding:32px 16px 64px;
+  }
+  .wrap{max-width:640px;margin:0 auto;}
+
+  .masthead{
+    text-align:center;
+    margin-bottom:28px;
+    position:relative;
+  }
+  .masthead .eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.3em;
+    text-transform:uppercase;
+    color:var(--seafoam);
+    margin-bottom:6px;
+  }
+  .masthead h1{
+    font-family:'Cinzel', serif;
+    font-weight:700;
+    font-size:clamp(28px,6vw,40px);
+    margin:0;
+    color:var(--gold);
+    letter-spacing:0.04em;
+    text-shadow:0 2px 12px rgba(209,161,63,0.25);
+  }
+  .masthead .sub{
+    font-size:13px;
+    color:var(--parchment-dim);
+    font-style:italic;
+    margin-top:6px;
+  }
+
+  .dial-card{
+    background:linear-gradient(180deg, rgba(238,226,194,0.06), rgba(238,226,194,0.02));
+    border:1px solid rgba(209,161,63,0.25);
+    border-radius:18px;
+    padding:28px 20px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:14px;
+    margin-bottom:20px;
+  }
+  .dial-svg{width:220px;height:220px;}
+  .dial-readout{
+    text-align:center;
+  }
+  .dial-readout .label{
+    font-family:'JetBrains Mono', monospace;
+    font-size:10px;
+    letter-spacing:0.2em;
+    text-transform:uppercase;
+    color:var(--seafoam);
+  }
+  .dial-readout .value{
+    font-family:'JetBrains Mono', monospace;
+    font-size:34px;
+    font-weight:600;
+    color:var(--parchment);
+  }
+  .dial-readout .value .unit{
+    font-size:14px;
+    color:var(--parchment-dim);
+    margin-left:4px;
+  }
+
+  .status-banner{
+    font-family:'Spectral', serif;
+    font-size:15px;
+    text-align:center;
+    padding:12px 18px;
+    border-radius:10px;
+    line-height:1.5;
+  }
+  .status-behind{background:rgba(193,80,46,0.18); border:1px solid rgba(193,80,46,0.45); color:#f0c4ac;}
+  .status-ontrack{background:rgba(111,169,162,0.15); border:1px solid rgba(111,169,162,0.4); color:#c9e6e0;}
+  .status-ahead{background:rgba(209,161,63,0.15); border:1px solid rgba(209,161,63,0.4); color:#f0dba3;}
+
+  .card{
+    background:rgba(238,226,194,0.04);
+    border:1px solid rgba(238,226,194,0.12);
+    border-radius:16px;
+    padding:22px;
+    margin-bottom:18px;
+  }
+  .card h2{
+    font-family:'Cinzel', serif;
+    font-size:15px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--gold);
+    margin:0 0 14px;
+    border-bottom:1px solid rgba(209,161,63,0.25);
+    padding-bottom:10px;
+  }
+
+  .row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+  label{font-size:13px; color:var(--parchment-dim);}
+  input[type=number]{
+    background:var(--midnight);
+    border:1px solid rgba(238,226,194,0.25);
+    color:var(--parchment);
+    font-family:'JetBrains Mono', monospace;
+    font-size:16px;
+    padding:9px 12px;
+    border-radius:8px;
+    width:100px;
+  }
+  input[type=number]:focus{outline:2px solid var(--gold); outline-offset:1px;}
+  button{
+    font-family:'Cinzel', serif;
+    font-size:13px;
+    letter-spacing:0.05em;
+    background:var(--gold);
+    color:var(--ink);
+    border:none;
+    padding:10px 18px;
+    border-radius:8px;
+    cursor:pointer;
+    font-weight:700;
+    transition:transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  button:hover{transform:translateY(-1px); box-shadow:0 4px 14px rgba(209,161,63,0.35);}
+  button:focus-visible{outline:2px solid var(--parchment); outline-offset:2px;}
+  button.ghost{
+    background:transparent;
+    color:var(--parchment-dim);
+    border:1px solid rgba(238,226,194,0.25);
+  }
+
+  .log-list{list-style:none; margin:0; padding:0;}
+  .log-list li{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    padding:9px 0;
+    border-bottom:1px dashed rgba(238,226,194,0.14);
+    font-size:14px;
+  }
+  .log-list li:last-child{border-bottom:none;}
+  .log-list .day{color:var(--parchment-dim); font-size:12px;}
+  .log-list .ep{
+    font-family:'JetBrains Mono', monospace;
+    color:var(--gold);
+    font-weight:600;
+  }
+  .log-list li.today{
+    background:rgba(209,161,63,0.08);
+    margin:0 -10px;
+    padding:9px 10px;
+    border-radius:6px;
+    border-bottom:1px dashed rgba(238,226,194,0.14);
+  }
+
+  .pace-row{margin-top:14px;}
+  .footnote{
+    font-size:11.5px;
+    color:var(--parchment-dim);
+    text-align:center;
+    margin-top:22px;
+    line-height:1.6;
+    font-family:'JetBrains Mono', monospace;
+    opacity:0.75;
+  }
+  .saved-flash{
+    font-size:12px;
+    color:var(--seafoam);
+    font-family:'JetBrains Mono', monospace;
+    opacity:0;
+    transition:opacity 0.3s ease;
+  }
+  .saved-flash.show{opacity:1;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="masthead">
+    <div class="eyebrow">Straw Hat Crew · Watch Log</div>
+    <h1>Log Pose</h1>
+    <div class="sub">Your needle always points to where the story is</div>
+  </div>
+
+  <div class="dial-card">
+    <svg class="dial-svg" viewBox="0 0 220 220" id="dial"></svg>
+    <div class="dial-readout">
+      <div class="label">Today's Target</div>
+      <div class="value" id="targetEpValue">—<span class="unit">ep</span></div>
+    </div>
+  </div>
+
+  <div id="statusBanner" class="status-banner status-ontrack">Loading your course…</div>
+
+  <div class="card">
+    <h2>Ship's Position</h2>
+    <div class="row">
+      <label for="actualEp">You're currently on episode</label>
+    </div>
+    <div class="row pace-row">
+      <input type="number" id="actualEp" min="1" step="1">
+      <button id="saveBtn">Log Position</button>
+      <span class="saved-flash" id="savedFlash">✓ logged</span>
+    </div>
+    <div class="row pace-row">
+      <label for="paceInput">Daily pace (canon episodes/day)</label>
+    </div>
+    <div class="row pace-row">
+      <input type="number" id="paceInput" min="1" step="1" value="4">
+      <button class="ghost" id="paceBtn">Update Pace</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Next 7 Days</h2>
+    <ul class="log-list" id="weekList"></ul>
+  </div>
+
+  <div class="footnote" id="footnote">calculating route…</div>
+
+</div>
+
+<script>
+(function(){
+  const fillerRanges = [
+    [54,60],[98,99],[102,102],[131,143],[196,206],[220,225],[279,283],[291,292],
+    [303,303],[317,319],[326,336],[382,384],[406,407],[426,429],[457,458],
+    [492,492],[542,542],[575,578],[590,590],[626,627],[747,750],[780,782],
+    [895,896],[907,907],[1029,1030]
+  ];
+  function isFiller(ep){
+    for(const [a,b] of fillerRanges){ if(ep>=a && ep<=b) return true; }
+    return false;
+  }
+
+  const START_EPISODE = 75;
+  const SCHEDULE_MAX = 1200; 
+
+  const schedule = [];
+  for(let ep=START_EPISODE; ep<=SCHEDULE_MAX; ep++){
+    if(!isFiller(ep)) schedule.push(ep);
+  }
+  function positionForEpisode(ep){
+    let count = 0;
+    for(const e of schedule){ if(e<=ep) count++; else break; }
+    return count; 
+  }
+
+  const todayISO = new Date().toISOString().slice(0,10);
+
+  let state = {
+    startDate: '2026-08-26',
+    actualEpisode: 78,
+    pace: 4
+  };
+
+  // --- SUPABASE CONFIGURATION ---
+  // Replace these two strings with your actual Supabase Project URL and Anon Key
+  const supabaseUrl = 'https://oyzpnikhzdxziqvsanhe.supabase.co';
+  const supabaseAnonKey = 'sb_publishable_ukNmJI0lxhx9dgHbcYbqyg_bY1q7hsc';
+  const client = supabase.createClient(supabaseUrl, supabaseAnonKey);
+
+  async function loadState(){
+    try {
+      const { data, error } = await client.from('tracker').select('*').eq('id', 1).single();
+      if (data) {
+        state.actualEpisode = data.actual_episode;
+        state.pace = data.pace;
+      } else if (error) {
+        console.error('Supabase load error:', error.message);
+      }
+    } catch(e) {
+      console.error('Network error during load', e);
+    }
+    render();
+  }
+
+  async function saveState(){
+    try {
+      const { error } = await client.from('tracker')
+        .update({ actual_episode: state.actualEpisode, pace: state.pace })
+        .eq('id', 1);
+      if (error) console.error('Supabase save error:', error.message);
+    } catch(e) {
+      console.error('Network error during save', e);
+    }
+  }
+
+  function daysBetween(isoA, isoB){
+    const a = new Date(isoA+'T00:00:00');
+    const b = new Date(isoB+'T00:00:00');
+    return Math.round((b-a) / 86400000);
+  }
+
+  function dateAddDays(isoDate, n){
+    const d = new Date(isoDate+'T00:00:00');
+    d.setDate(d.getDate()+n);
+    return d;
+  }
+
+  function scheduleTargetForDay(dayOffsetFromStart){
+    const targetCount = Math.max(0, dayOffsetFromStart) * state.pace + state.pace;
+    const idx = Math.min(targetCount, schedule.length) - 1;
+    return schedule[Math.max(0, idx)];
+  }
+
+  function drawDial(percent){
+    const svg = document.getElementById('dial');
+    const cx=110, cy=110, r=90;
+    const startAngle = -220, endAngle = 40;
+    const sweep = endAngle - startAngle;
+    const clamped = Math.max(0, Math.min(1, percent));
+    const needleAngle = startAngle + sweep*clamped;
+
+    function polar(cx,cy,r,angleDeg){
+      const a = (angleDeg-90) * Math.PI/180;
+      return [cx + r*Math.cos(a), cy + r*Math.sin(a)];
+    }
+
+    const [sx,sy] = polar(cx,cy,r,startAngle);
+    const [ex,ey] = polar(cx,cy,r,endAngle);
+    const largeArc = (sweep>180)?1:0;
+
+    const ticks = [];
+    for(let i=0;i<=8;i++){
+      const ang = startAngle + sweep*(i/8);
+      const [x1,y1] = polar(cx,cy,r+2,ang);
+      const [x2,y2] = polar(cx,cy,r-8,ang);
+      ticks.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#d1a13f" stroke-width="${i%2===0?2:1}" opacity="${i%2===0?0.7:0.35}"/>`);
+    }
+
+    const [nx,ny] = polar(cx,cy,r-16,needleAngle);
+
+    svg.innerHTML = `
+      <defs>
+        <radialGradient id="faceGrad" cx="50%" cy="45%" r="65%">
+          <stop offset="0%" stop-color="#123255"/>
+          <stop offset="100%" stop-color="#0a1f33"/>
+        </radialGradient>
+      </defs>
+      <circle cx="${cx}" cy="${cy}" r="${r+14}" fill="url(#faceGrad)" stroke="#d1a13f" stroke-opacity="0.35"/>
+      <path d="M ${sx} ${sy} A ${r} ${r} 0 ${largeArc} 1 ${ex} ${ey}" fill="none" stroke="#6fa9a2" stroke-width="4" opacity="0.35"/>
+      ${ticks.join('')}
+      <line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="#c1502e" stroke-width="3.5" stroke-linecap="round"/>
+      <circle cx="${cx}" cy="${cy}" r="7" fill="#d1a13f"/>
+      <circle cx="${cx}" cy="${cy}" r="3" fill="#0a1f33"/>
+    `;
+  }
+
+  function render(){
+    const daysElapsed = daysBetween(state.startDate, todayISO);
+    const todayIndexByDate = Math.min((daysElapsed+1)*state.pace, schedule.length) - 1;
+    const todayTargetEp = schedule[Math.max(0, todayIndexByDate)];
+
+    const actualPos = positionForEpisode(state.actualEpisode);
+    const targetPos = Math.max(0, todayIndexByDate) + 1;
+    const diff = targetPos - actualPos;
+
+    document.getElementById('targetEpValue').innerHTML = `${todayTargetEp}<span class="unit">ep</span>`;
+    document.getElementById('actualEp').value = state.actualEpisode;
+    document.getElementById('paceInput').value = state.pace;
+
+    const banner = document.getElementById('statusBanner');
+    if(diff > 0){
+      banner.className = 'status-banner status-behind';
+      banner.textContent = `Behind by ${diff} episode${diff===1?'':'s'} — watch ${state.pace + diff} today to get back on course.`;
+    } else if(diff < 0){
+      banner.className = 'status-banner status-ahead';
+      banner.textContent = `Ahead by ${-diff} episode${-diff===1?'':'s'} — smooth sailing, crew.`;
+    } else {
+      banner.className = 'status-banner status-ontrack';
+      banner.textContent = `Right on course. ${state.pace} episodes today keeps you steady.`;
+    }
+
+    const percent = schedule.length ? (actualPos / schedule.length) : 0;
+    drawDial(percent);
+
+    const list = document.getElementById('weekList');
+    list.innerHTML = '';
+    for(let i=0;i<7;i++){
+      const d = dateAddDays(todayISO, i);
+      const label = i===0 ? 'Today' : d.toLocaleDateString(undefined,{weekday:'short', month:'short', day:'numeric'});
+      const dayOffset = daysElapsed + i;
+      const idx = Math.min((dayOffset+1)*state.pace, schedule.length) - 1;
+      const ep = schedule[Math.max(0, idx)];
+      const li = document.createElement('li');
+      if(i===0) li.className='today';
+      li.innerHTML = `<span class="day">${label}</span><span class="ep">ep ${ep}</span>`;
+      list.appendChild(li);
+    }
+
+    const remaining = schedule.length - actualPos;
+    const daysToFinish = Math.ceil(remaining / state.pace);
+    document.getElementById('footnote').textContent =
+      `${remaining} canon episodes left from here · ~${daysToFinish} days at ${state.pace}/day · schedule skips known filler through ep ${SCHEDULE_MAX}`;
+  }
+
+  document.getElementById('saveBtn').addEventListener('click', function(){
+    const val = parseInt(document.getElementById('actualEp').value, 10);
+    if(!isNaN(val) && val>0){
+      state.actualEpisode = val;
+      saveState(); 
+      render();
+      const flash = document.getElementById('savedFlash');
+      flash.classList.add('show');
+      setTimeout(()=>flash.classList.remove('show'), 1400);
+    }
+  });
+
+  document.getElementById('paceBtn').addEventListener('click', function(){
+    const val = parseInt(document.getElementById('paceInput').value, 10);
+    if(!isNaN(val) && val>0){
+      state.pace = val;
+      saveState();
+      render();
+    }
+  });
+
+  loadState();
+})();
+</script>
+</body>
+</html>
